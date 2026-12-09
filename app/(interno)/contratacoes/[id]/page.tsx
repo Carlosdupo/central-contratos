@@ -28,6 +28,8 @@ import { EscopoContratacao } from "@/components/app/escopo-contratacao";
 import { SeloUrgente } from "@/components/app/selo-urgente";
 import { codigoExibicao, dicaCodigoSienge } from "@/lib/sienge";
 import { ListaEquipe } from "@/components/app/lista-equipe";
+import { ContratoDeProjeto } from "@/components/app/contrato-projeto";
+import { contratoDeProjeto } from "@/modules/projetos/consultas";
 
 export const metadata: Metadata = { title: "Contratação" };
 
@@ -44,6 +46,9 @@ export default async function PaginaContratacao({ params, searchParams }: PagePr
   const d = await detalheDaContratacao(id);
   if (!d) notFound();
   const { c, etapas, cotacoes, assinantes, eventos, devolucoes, atividadesDoEscopo } = d;
+  // Fluxo 4: contratação de projeto (trilha do setor de Projetos), com parcelas e aditivos.
+  const ehProjeto = c.fluxo_versao === 4;
+  const projeto = ehProjeto ? await contratoDeProjeto(id) : null;
   // Nível da pessoa nesta obra: o auxiliar age só até a etapa 3 e não cancela.
   const supabaseNivel = await criarClienteServidor();
   const { data: vinculo } = await supabaseNivel.from("usuario_obras").select("nivel").eq("usuario_id", usuario.id).eq("obra_id", c.obra_id).maybeSingle();
@@ -77,7 +82,7 @@ export default async function PaginaContratacao({ params, searchParams }: PagePr
   const ehGerente = usuario.papeis.includes("gerente_suprimentos");
   // Cancelar: administrador e coordenador (a RLS limita o coordenador às obras dele; o banco confere de novo).
   const podeMarcarUrgencia = usuario.papeis.includes("coordenador_obra");
-  const podeCancelar = c.situacao === "em_andamento" && (ehAdmin || (usuario.papeis.includes("coordenador_obra") && !ehAuxiliar));
+  const podeCancelar = c.situacao === "em_andamento" && (ehAdmin || (ehProjeto ? usuario.papeis.includes("contratos") : usuario.papeis.includes("coordenador_obra") && !ehAuxiliar));
   const prefixoSienge = c.obras?.prefixo_sienge ?? null;
 
   const podeEscolher = (sel.chave === "negociacao_obra" && c.negociacao === "obra") || negociacaoSuprimentos;
@@ -100,7 +105,7 @@ export default async function PaginaContratacao({ params, searchParams }: PagePr
   return (
     <>
       <div>
-        <Link href="/contratacoes" className="text-[14px] text-primary">← Contratações</Link>
+        {ehProjeto ? <Link href="/projetos" className="text-[14px] text-primary">← Projetos</Link> : <Link href="/contratacoes" className="text-[14px] text-primary">← Contratações</Link>}
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="font-mono text-[13px] text-muted-foreground">{codigoExibicao(c)}{codigoExibicao(c) !== c.codigo && <span className="ml-2 text-[12px]">({c.codigo})</span>}</div>
@@ -109,14 +114,23 @@ export default async function PaginaContratacao({ params, searchParams }: PagePr
           {c.urgente && <SeloUrgente data={c.urgente_data} />}
           {c.fora_da_matriz && <span className="selo selo-alerta" title="A atividade não consta na matriz de contratação">Não consta na matriz</span>}
           {c.fora_do_prazo && <span className="selo selo-alerta" title="A obra solicitou depois da data que a planilha previa">Pedido fora do prazo</span>}
-          {c.situacao === "liberada" && <span className="selo selo-ok">Liberada para a obra</span>}
+          {c.situacao === "liberada" && <span className="selo selo-ok">{ehProjeto ? "Contrato ativo" : "Liberada para a obra"}</span>}
           {c.situacao === "cancelada" && <span className="selo selo-neutro">Cancelada: {c.cancelamento_motivo}</span>}
           {podeCancelar && <MaisAcoes cancelar={cancelarContratacao.bind(null, id)} />}
         </div>
       </div>
 
       <div className="painel flex-row flex-wrap gap-x-8 gap-y-3 py-4 text-[14px]">
-        {[
+        {(ehProjeto ? [
+          ["Obra", c.obras?.nome],
+          ...(d.solicitante ? [["Aberto por", d.solicitante]] : []),
+          ["Tipo", "Contrato de projeto"],
+          ["Fornecedor", c.fornecedor_nome ? `${c.fornecedor_nome}${c.fornecedor_cnpj ? ` · ${formatarCnpj(c.fornecedor_cnpj)}` : ""}` : "—"],
+          ["Disciplinas", c.pacote ?? "—"],
+          ["Valor original", formatarReais(projeto?.totais.original ?? null)],
+          ["Valor atual", formatarReais(projeto?.totais.atual ?? null)],
+          ["Sienge", c.sienge_contrato ?? "—"],
+        ] : [
           ["Obra", c.obras?.nome],
           ...(d.solicitante ? [["Solicitado por", d.solicitante]] : []),
           ["Tipo", TIPO_CONTRATACAO[c.tipo]],
@@ -130,20 +144,22 @@ export default async function PaginaContratacao({ params, searchParams }: PagePr
           ...(c.contrato_original ? [["Contrato original", c.contrato_original]] : []),
           ...(c.negociacao_a_partir_de ? [[c.planejamento_item_id ? "Datas da planilha desde" : "Negociação a partir de", formatarData(c.negociacao_a_partir_de)]] : []),
           ["Sienge", [c.sienge_solicitacao && `SS ${c.sienge_solicitacao}`, c.sienge_contrato].filter(Boolean).join(" · ") || "—"],
-        ].map(([r, v]) => (
+        ]).map(([r, v]) => (
           <div key={r as string}><div className="text-xs font-medium text-faint">{r}</div>{v}</div>
         ))}
       </div>
 
       <EscopoContratacao rotulo={c.pacote} atividades={atividadesDoEscopo} />
 
+      {projeto && <ContratoDeProjeto id={id} p={projeto} podeEditar={c.situacao !== "cancelada" && usuario.papeis.includes("contratos")} />}
+
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="flex flex-col gap-5">
-          {TRILHAS.map((t) => (
+          {TRILHAS.filter((t) => etapas.some((e) => e.trilha === t.chave)).map((t) => (
             <div key={t.chave}>
               <div className="flex items-baseline justify-between px-4 pb-1.5">
                 <h2 className="text-[12.5px] font-semibold tracking-wide text-faint uppercase">{t.nome}</h2>
-                {t.nota && <span className="text-xs text-faint">{t.nota}</span>}
+                {t.nota && !ehProjeto && <span className="text-xs text-faint">{t.nota}</span>}
               </div>
               <div className="flex flex-col overflow-hidden rounded-[14px] bg-card">
                 {etapas.filter((e) => e.trilha === t.chave).map((e) => (

@@ -42,6 +42,16 @@ export default async function LayoutInterno({ children }: LayoutProps<"/">) {
         { href: "/contratacoes/negociacoes", rotulo: "Negociações da obra", icone: <IconeContratos /> },
       ],
     },
+    // Setor de Projetos (perfil Contratos) e a direção: contratos de projeto, parcelas, aditivos e a lista de cada obra.
+    ...(temAlgumPapel(usuario.papeis, ["contratos", "direcao", "admin"])
+      ? [{
+          titulo: "Projetos",
+          itens: [
+            { href: "/projetos", rotulo: "Painel de projetos", icone: <IconePainel /> },
+            { href: "/projetos/lista", rotulo: "Lista de projetos da obra", icone: <IconePanorama /> },
+          ],
+        }]
+      : []),
     { titulo: "Terceiros", itens: terceiros },
     {
       titulo: "Apoio",
@@ -54,7 +64,8 @@ export default async function LayoutInterno({ children }: LayoutProps<"/">) {
       ],
     },
   ];
-  if (temAlgumPapel(usuario.papeis, PAPEIS_FINANCEIRO)) grupos[2].itens.unshift({ href: "/apoio/financeiro", rotulo: "Liberação financeira", icone: <IconeContratos /> });
+  const apoio = grupos.find((g) => g.titulo === "Apoio")!;
+  if (temAlgumPapel(usuario.papeis, PAPEIS_FINANCEIRO)) apoio.itens.unshift({ href: "/apoio/financeiro", rotulo: "Liberação financeira", icone: <IconeContratos /> });
   if (usuario.papeis.includes("admin")) grupos.push({ titulo: "Sistema", itens: [{ href: "/admin", rotulo: "Administração", icone: <IconeAdmin /> }] });
 
   const { data: vinculos } = usuario.papeis.includes("coordenador_obra")
