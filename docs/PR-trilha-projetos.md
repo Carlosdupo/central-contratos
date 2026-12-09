@@ -33,9 +33,9 @@
 - `npm run lint`, `npm run typecheck`, `npm test` (227 testes, incluindo 10 de cálculo e 7 de tela e agente): passam.
 - Banco: `trilha_projetos.test.sql` passa (36 asserções), rodado com `npm run test:db:remoto` dentro de transação desfeita.
 - **Os outros 35 arquivos de teste do banco passam com esta migration aplicada dentro da transação**, menos 1 asserção que já falha sem ela (abaixo).
-- Falha que já existia: `fase_7_seguranca.test.sql` nº 4 acusa `app.pode_na_obra` executável pelo usuário logado. Falha igual sem esta migration; fica para uma correção à parte.
+- A asserção 4 de `fase_7_seguranca.test.sql` (`app.pode_na_obra`) foi corrigida: a função é usada pelas políticas e entrou na lista do teste.
 
 ## Atenção
-- **A migration `20261209120000_trilha_projetos.sql` AINDA NÃO FOI APLICADA.** Ordem: backup, `npm run db:push`, depois o app. Depois de aplicar, apagar a linha `-- migration:` do topo de `trilha_projetos.test.sql`.
+- **Migration `20261209120000_trilha_projetos.sql` aplicada em 09/12/2026** (backup antes, em `backups-banco/20261209-antes-trilha-projetos`, fora do repositório); a linha `-- migration:` saiu do teste.
 - **Falta a passada no navegador com dados reais**, com um usuário de cada perfil (Contratos abre, Direção aprova, coordenador só vê).
 - Fica para depois: Clicksign na etapa de assinaturas, aditivo que reduz escopo, incluir disciplina em contrato aberto e ligação com as medições do Sienge.

@@ -1,4 +1,3 @@
--- migration: 20261209120000_trilha_projetos.sql
 -- Trilha de Projetos (fluxo 4): abertura pelo perfil Contratos, aprovação da direção, parcelas, mudança de área, INCC e aditivos.
 begin;
 create extension if not exists pgtap with schema extensions;
