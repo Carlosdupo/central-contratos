@@ -32,7 +32,7 @@
 ## Como foi testado
 - `npm run lint`, `npm run typecheck`, `npm test` (227 testes, incluindo 10 de cálculo e 7 de tela e agente): passam.
 - Banco: `trilha_projetos.test.sql` passa (36 asserções), rodado com `npm run test:db:remoto` dentro de transação desfeita.
-- **Os outros 35 arquivos de teste do banco passam com esta migration aplicada dentro da transação**, menos 1 asserção que já falha sem ela (abaixo).
+- **Os outros 35 arquivos de teste do banco passam com esta migration aplicada dentro da transação**; a CI do pull request roda os 37 arquivos e fica verde.
 - A asserção 4 de `fase_7_seguranca.test.sql` (`app.pode_na_obra`) foi corrigida: a função é usada pelas políticas e entrou na lista do teste.
 
 ## Atenção
