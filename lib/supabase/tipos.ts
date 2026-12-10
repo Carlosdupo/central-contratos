@@ -1315,6 +1315,239 @@ export type Database = {
         }
         Relationships: []
       }
+      contratos_projeto: {
+        Row: {
+          id: string
+          contratacao_id: string
+          area_m2: number | null
+          origem: string
+          aceite: string
+          data_base: string
+          valor_original: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          contratacao_id?: string
+          area_m2?: number | null
+          origem?: string
+          aceite?: string
+          data_base?: string
+          valor_original?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          contratacao_id?: string
+          area_m2?: number | null
+          origem?: string
+          aceite?: string
+          data_base?: string
+          valor_original?: number
+          created_at?: string
+        }
+        Relationships: []
+      }
+      projeto_aditivos: {
+        Row: {
+          id: string
+          contratacao_id: string
+          numero: number
+          tipo: string
+          motivo: string
+          descricao: string | null
+          valor: number
+          area_anterior: number | null
+          area_nova: number | null
+          percentual: number | null
+          criado_por: string
+          criado_em: string
+        }
+        Insert: {
+          id?: string
+          contratacao_id?: string
+          numero?: number
+          tipo?: string
+          motivo?: string
+          descricao?: string | null
+          valor?: number
+          area_anterior?: number | null
+          area_nova?: number | null
+          percentual?: number | null
+          criado_por?: string
+          criado_em?: string
+        }
+        Update: {
+          id?: string
+          contratacao_id?: string
+          numero?: number
+          tipo?: string
+          motivo?: string
+          descricao?: string | null
+          valor?: number
+          area_anterior?: number | null
+          area_nova?: number | null
+          percentual?: number | null
+          criado_por?: string
+          criado_em?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projeto_aditivos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projeto_aditivos_contratacao_id_fkey"
+            columns: ["contratacao_id"]
+            isOneToOne: false
+            referencedRelation: "contratacoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projeto_disciplinas: {
+        Row: {
+          id: string
+          contratacao_id: string
+          projeto_numero: number | null
+          nome: string
+          preco_m2: number | null
+          tem_pl: boolean
+          ordem: number
+        }
+        Insert: {
+          id?: string
+          contratacao_id?: string
+          projeto_numero?: number | null
+          nome?: string
+          preco_m2?: number | null
+          tem_pl?: boolean
+          ordem?: number
+        }
+        Update: {
+          id?: string
+          contratacao_id?: string
+          projeto_numero?: number | null
+          nome?: string
+          preco_m2?: number | null
+          tem_pl?: boolean
+          ordem?: number
+        }
+        Relationships: []
+      }
+      projeto_obra_itens: {
+        Row: {
+          id: string
+          obra_id: string
+          projeto_numero: number
+          situacao: string
+          fornecedor: string | null
+          valor: number | null
+          data: string | null
+          pago: boolean
+          observacao: string | null
+          atualizado_por: string | null
+          atualizado_em: string
+        }
+        Insert: {
+          id?: string
+          obra_id?: string
+          projeto_numero?: number
+          situacao?: string
+          fornecedor?: string | null
+          valor?: number | null
+          data?: string | null
+          pago?: boolean
+          observacao?: string | null
+          atualizado_por?: string | null
+          atualizado_em?: string
+        }
+        Update: {
+          id?: string
+          obra_id?: string
+          projeto_numero?: number
+          situacao?: string
+          fornecedor?: string | null
+          valor?: number | null
+          data?: string | null
+          pago?: boolean
+          observacao?: string | null
+          atualizado_por?: string | null
+          atualizado_em?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projeto_obra_itens_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projeto_parcelas: {
+        Row: {
+          id: string
+          disciplina_id: string
+          contratacao_id: string
+          etapa: string
+          percentual: number
+          valor: number
+          origem: string
+          ordem: number
+          entregue_em: string | null
+          paga_em: string | null
+        }
+        Insert: {
+          id?: string
+          disciplina_id?: string
+          contratacao_id?: string
+          etapa?: string
+          percentual?: number
+          valor?: number
+          origem?: string
+          ordem?: number
+          entregue_em?: string | null
+          paga_em?: string | null
+        }
+        Update: {
+          id?: string
+          disciplina_id?: string
+          contratacao_id?: string
+          etapa?: string
+          percentual?: number
+          valor?: number
+          origem?: string
+          ordem?: number
+          entregue_em?: string | null
+          paga_em?: string | null
+        }
+        Relationships: []
+      }
+      projetos_padrao: {
+        Row: {
+          numero: number
+          nome: string
+          fases: string
+          tem_pl: boolean
+        }
+        Insert: {
+          numero?: number
+          nome?: string
+          fases?: string
+          tem_pl?: boolean
+        }
+        Update: {
+          numero?: number
+          nome?: string
+          fases?: string
+          tem_pl?: boolean
+        }
+        Relationships: []
+      }
       feriados: {
         Row: {
           abrangencia: Database["public"]["Enums"]["abrangencia_feriado"]
@@ -2317,6 +2550,69 @@ export type Database = {
       importar_eap: { Args: { p_itens: Json; p_obra: string }; Returns: number }
       liberar_obra_empresa: {
         Args: { p_empresa: string; p_obra: string }
+        Returns: undefined
+      }
+      abrir_contratacao_projeto: {
+        Args: {
+          p_obra: string
+          p_servico: string
+          p_fornecedor: string
+          p_cnpj: string | null
+          p_origem: string
+          p_area: number | null
+          p_aceite: string
+          p_etapas: Json
+          p_disciplinas: Json
+        }
+        Returns: string
+      }
+      marcar_parcela_projeto: {
+        Args: {
+          p_parcela: string
+          p_situacao: string
+          p_data?: string
+        }
+        Returns: undefined
+      }
+      alterar_area_projeto: {
+        Args: {
+          p_contratacao: string
+          p_area: number
+          p_motivo: string
+          p_descricao?: string
+        }
+        Returns: number
+      }
+      reajustar_projeto: {
+        Args: {
+          p_contratacao: string
+          p_percentual: number
+          p_descricao?: string
+        }
+        Returns: number
+      }
+      registrar_aditivo_projeto: {
+        Args: {
+          p_contratacao: string
+          p_tipo: string
+          p_motivo: string
+          p_descricao: string | null
+          p_disciplina?: string
+          p_valor?: number
+        }
+        Returns: undefined
+      }
+      marcar_projeto_obra: {
+        Args: {
+          p_obra: string
+          p_numero: number
+          p_situacao: string
+          p_fornecedor?: string
+          p_valor?: number
+          p_data?: string
+          p_pago?: boolean
+          p_observacao?: string
+        }
         Returns: undefined
       }
       marcar_item: {

@@ -20,7 +20,7 @@ export type EtapaFluxo = {
   pode_pular: boolean;
 };
 
-/** Todas as versões do fluxo (1: contratações antigas, 2: normal, 3: aditivo), cada uma na ordem das etapas. */
+/** Todas as versões do fluxo (1: contratações antigas, 2: normal, 3: aditivo, 4: projeto), cada uma na ordem das etapas. */
 export const carregarFluxos = cache(async (): Promise<Map<number, EtapaFluxo[]>> => {
   const supabase = await criarClienteServidor();
   const { data } = await supabase.from("etapas_fluxo").select("versao, etapa, chave, nome, trilha, papel, responsavel, dependencias, itens, pode_pular").order("etapa");

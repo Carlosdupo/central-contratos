@@ -19,7 +19,7 @@ export const obrasComoAuxiliar = cache(async (): Promise<ReadonlySet<string>> =>
 });
 
 export const etapaEhMinha = (a: EtapaAberta, papeis: Papel[], auxiliarEm: ReadonlySet<string> = new Set()) =>
-  a.etapa.etapa !== 9 &&
+  a.etapa.chave !== "assinaturas" &&
   !(a.etapa.papel === "coordenador_obra" && a.etapa.etapa > 3 && auxiliarEm.has(a.obraId)) &&
   (a.etapa.papel === "suprimentos" ? temAlgumPapel(papeis, ["suprimentos", "gerente_suprimentos"]) : !!a.etapa.papel && papeis.includes(a.etapa.papel));
 
@@ -27,7 +27,7 @@ export type AssinaturaMinha = { contratacaoId: string; codigo: string; servico: 
 
 /** Contratações na etapa de assinaturas em que é a vez de um papel da pessoa. */
 export const assinaturasMinhas = cache(async (papeis: Papel[]): Promise<AssinaturaMinha[]> => {
-  const abertas = (await etapasEmAberto()).filter((a) => a.etapa.etapa === 9);
+  const abertas = (await etapasEmAberto()).filter((a) => a.etapa.chave === "assinaturas");
   if (abertas.length === 0) return [];
   const auxiliarEm = await obrasComoAuxiliar();
   const supabase = await criarClienteServidor();

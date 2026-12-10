@@ -31,7 +31,7 @@ export async function resumoSuprimentos() {
   const feitas = new Map<string, Set<number>>();
   for (const s of assinadas ?? []) feitas.set(s.contratacao_id, (feitas.get(s.contratacao_id) ?? new Set()).add(s.ordem));
   const assinaturas: AssinaturaPendente[] = abertas
-    .filter((a) => a.etapa.etapa === 9 && feitas.get(a.contratacaoId)?.has(1) && !feitas.get(a.contratacaoId)?.has(2))
+    .filter((a) => a.etapa.chave === "assinaturas" && feitas.get(a.contratacaoId)?.has(1) && !feitas.get(a.contratacaoId)?.has(2))
     .map((a) => ({ contratacaoId: a.contratacaoId, codigo: a.codigo, servico: a.servico, obra: a.obra, desde: a.desde, prazo: a.prazo, uteis: a.uteis }));
   const chegando = new Set(abertas.filter((a) => a.etapa.etapa <= 4).map((a) => a.contratacaoId)).size;
 
