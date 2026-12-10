@@ -82,7 +82,7 @@ export default async function PaginaContratacao({ params, searchParams }: PagePr
   const ehGerente = usuario.papeis.includes("gerente_suprimentos");
   // Cancelar: administrador e coordenador (a RLS limita o coordenador às obras dele; o banco confere de novo).
   const podeMarcarUrgencia = usuario.papeis.includes("coordenador_obra");
-  const podeCancelar = c.situacao === "em_andamento" && (ehAdmin || (ehProjeto ? usuario.papeis.includes("contratos") : usuario.papeis.includes("coordenador_obra") && !ehAuxiliar));
+  const podeCancelar = c.situacao === "em_andamento" && (ehAdmin || (ehProjeto ? usuario.papeis.includes("projetos") : usuario.papeis.includes("coordenador_obra") && !ehAuxiliar));
   const prefixoSienge = c.obras?.prefixo_sienge ?? null;
 
   const podeEscolher = (sel.chave === "negociacao_obra" && c.negociacao === "obra") || negociacaoSuprimentos;
@@ -151,7 +151,7 @@ export default async function PaginaContratacao({ params, searchParams }: PagePr
 
       <EscopoContratacao rotulo={c.pacote} atividades={atividadesDoEscopo} />
 
-      {projeto && <ContratoDeProjeto id={id} p={projeto} podeEditar={c.situacao !== "cancelada" && usuario.papeis.includes("contratos")} />}
+      {projeto && <ContratoDeProjeto id={id} p={projeto} podeEditar={c.situacao !== "cancelada" && usuario.papeis.includes("projetos")} />}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="flex flex-col gap-5">

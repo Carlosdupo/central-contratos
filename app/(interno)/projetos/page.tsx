@@ -11,7 +11,7 @@ const somar = (vs: number[]) => Math.round(vs.reduce((a, v) => a + Math.round(v 
 
 // Painel do setor de Projetos: contratos de projeto (fluxo 4), parcelas pagas e a pagar, aditivos e fechados sem contrato.
 export default async function PaginaProjetos() {
-  const usuario = await exigirPapel("contratos", "direcao", "admin");
+  const usuario = await exigirPapel("projetos", "direcao", "admin");
   const { contratos, semContrato } = await painelDeProjetos();
   const ativos = contratos.filter((c) => c.situacao === "liberada");
   const emContratacao = contratos.filter((c) => c.situacao === "em_andamento");
@@ -30,7 +30,7 @@ export default async function PaginaProjetos() {
         </div>
         <span className="flex flex-wrap gap-2">
           <Link href="/projetos/lista" className="botao">Lista de projetos por obra</Link>
-          {usuario.papeis.includes("contratos") && <Link href="/contratacoes/nova?trilha=projeto" className="botao botao-primario">Nova contratação de projeto</Link>}
+          {usuario.papeis.includes("projetos") && <Link href="/contratacoes/nova?trilha=projeto" className="botao botao-primario">Nova contratação de projeto</Link>}
         </span>
       </div>
 

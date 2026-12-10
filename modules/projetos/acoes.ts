@@ -12,7 +12,7 @@ import { lerNumero, somaPercentuais } from "@/lib/projetos";
 import { mensagemDeErro, type EstadoFormulario } from "@/lib/formulario";
 import { despacharPendentes } from "@/modules/notificacoes/enviar";
 
-// Ações da trilha de Projetos (fluxo 4). Só o perfil Contratos (setor de Projetos) grava; o banco confere de novo.
+// Ações da trilha de Projetos (fluxo 4). Só o perfil Projetos grava; o banco confere de novo.
 
 const uuid = z.uuid();
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data.");
@@ -47,7 +47,7 @@ const esquemaAbertura = z.object({
   });
 
 export async function abrirContratacaoProjeto(_: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
-  await exigirPapel("contratos");
+  await exigirPapel("projetos");
   const modo = dados.get("modo");
   const nomes = dados.getAll("etapa_nome").map(String);
   const pcts = dados.getAll("etapa_pct").map((v) => lerNumero(v));
@@ -102,7 +102,7 @@ export async function abrirContratacaoProjeto(_: EstadoFormulario, dados: FormDa
 const situacaoParcela = z.enum(["aberta", "entregue", "paga"]);
 
 export async function marcarParcelaProjeto(contratacao: string, parcela: string, situacao: string, _: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
-  await exigirPapel("contratos");
+  await exigirPapel("projetos");
   const s = situacaoParcela.safeParse(situacao);
   if (!uuid.safeParse(contratacao).success || !uuid.safeParse(parcela).success || !s.success) return { erro: "Dados inválidos." };
   const quando = String(dados.get("data") ?? "");
@@ -118,7 +118,7 @@ const motivo = z.string().trim().min(3, "Escolha o motivo.").max(120);
 const descricao = z.string().trim().max(500, "Descrição grande demais.");
 
 export async function alterarAreaProjeto(contratacao: string, _: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
-  await exigirPapel("contratos");
+  await exigirPapel("projetos");
   if (!uuid.safeParse(contratacao).success) return { erro: "Dados inválidos." };
   const area = lerNumero(dados.get("area"));
   if (!Number.isFinite(area) || area <= 0) return { erro: "Informe a área nova em m²." };
@@ -134,7 +134,7 @@ export async function alterarAreaProjeto(contratacao: string, _: EstadoFormulari
 }
 
 export async function reajustarProjeto(contratacao: string, _: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
-  await exigirPapel("contratos");
+  await exigirPapel("projetos");
   if (!uuid.safeParse(contratacao).success) return { erro: "Dados inválidos." };
   const pct = lerNumero(dados.get("percentual"));
   if (!Number.isFinite(pct) || pct === 0 || pct < -50 || pct > 100) return { erro: "Informe o % do INCC (entre -50 e 100)." };
@@ -157,7 +157,7 @@ const esquemaAditivo = z.object({
   .refine((a) => !a.valor || !!a.disciplina, { message: "Escolha a disciplina do aditivo.", path: ["disciplina"] });
 
 export async function registrarAditivoProjeto(contratacao: string, _: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
-  await exigirPapel("contratos");
+  await exigirPapel("projetos");
   if (!uuid.safeParse(contratacao).success) return { erro: "Dados inválidos." };
   const valor = lerValor(dados.get("valor"));
   const lido = esquemaAditivo.safeParse({
@@ -193,7 +193,7 @@ const esquemaItemObra = z.discriminatedUnion("situacao", [
 ]);
 
 export async function marcarProjetoObra(obra: string, numero: number, _: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
-  await exigirPapel("contratos");
+  await exigirPapel("projetos");
   if (!uuid.safeParse(obra).success || !Number.isInteger(numero)) return { erro: "Dados inválidos." };
   const valor = lerValor(dados.get("valor"));
   const lido = esquemaItemObra.safeParse({

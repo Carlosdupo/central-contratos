@@ -2770,6 +2770,7 @@ export type Database = {
         | "rh"
         | "sst"
         | "financeiro"
+        | "projetos"
       regra_validade:
         | "meses_apos_emissao"
         | "data_informada"
@@ -2949,6 +2950,7 @@ export const Constants = {
         "rh",
         "sst",
         "financeiro",
+        "projetos",
       ],
       regra_validade: [
         "meses_apos_emissao",

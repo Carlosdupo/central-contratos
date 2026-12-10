@@ -64,7 +64,7 @@ export default async function PaginaContratacoes({ searchParams }: PageProps<"/c
         <span className="flex flex-wrap gap-2">
           <Link href="/contratacoes/panorama" className="botao">Ver panorama das obras</Link>
           {usuario.papeis.includes("coordenador_obra") && <Link href="/contratacoes/nova" className="botao botao-primario">Nova contratação</Link>}
-          {usuario.papeis.includes("contratos") && <Link href="/contratacoes/nova?trilha=projeto" className="botao botao-primario">Nova contratação de projeto</Link>}
+          {usuario.papeis.includes("projetos") && <Link href="/contratacoes/nova?trilha=projeto" className="botao botao-primario">Nova contratação de projeto</Link>}
         </span>
       </div>
 
