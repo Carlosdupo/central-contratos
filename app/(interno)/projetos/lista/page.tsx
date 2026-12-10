@@ -23,7 +23,7 @@ const ORDEM: SituacaoItemObra[] = ["falta", "em_contratacao", "contratado", "sem
 
 // Panorama do empreendimento: os 30 projetos-padrão (ConstruManager) + ATP, e o que já está contratado em cada obra.
 export default async function PaginaListaProjetos({ searchParams }: PageProps<"/projetos/lista">) {
-  const usuario = await exigirPapel("contratos", "direcao", "admin");
+  const usuario = await exigirPapel("projetos", "direcao", "admin");
   const obras = await obrasAtivas();
   const { obra: obraParam } = await searchParams;
   const obraId = typeof obraParam === "string" && z.uuid().safeParse(obraParam).success && obras.some((o) => o.id === obraParam) ? obraParam : obras[0]?.id;
@@ -32,7 +32,7 @@ export default async function PaginaListaProjetos({ searchParams }: PageProps<"/
   const conta = (s: SituacaoItemObra) => itens.filter((i) => i.situacao === s).length;
   const aplicaveis = itens.length - conta("nao_se_aplica");
   const resolvidos = conta("contratado") + conta("sem_contrato");
-  const podeEditar = usuario.papeis.includes("contratos");
+  const podeEditar = usuario.papeis.includes("projetos");
   const hoje = agoraNoFuso().data;
 
   return (

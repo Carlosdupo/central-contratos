@@ -10,6 +10,7 @@ export const PAPEIS = [
   "rh",
   "sst",
   "financeiro",
+  "projetos",
 ] as const;
 
 export type Papel = (typeof PAPEIS)[number];
@@ -24,6 +25,7 @@ export const ROTULO_PAPEL: Record<Papel, string> = {
   rh: "RH",
   sst: "Segurança do trabalho",
   financeiro: "Financeiro",
+  projetos: "Projetos",
 };
 
 // Verificação em duas etapas obrigatória só para o admin (18/11/2026: opcional para RH e Segurança).

@@ -1,4 +1,5 @@
--- Trilha de Projetos (fluxo 4): abertura pelo perfil Contratos, aprovação da direção, parcelas, mudança de área, INCC e aditivos.
+-- migration: 20261210121000_trilha_projetos_perfil.sql
+-- Trilha de Projetos (fluxo 4): abertura pelo perfil Projetos, aprovação da direção pulada até a Clicksign, parcelas, mudança de área, INCC e aditivos.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(36);
@@ -7,12 +8,14 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000009c1', 'coordproj@teste.local', '{}'),
   ('00000000-0000-0000-0000-0000000009c2', 'coordoutra@teste.local', '{}'),
   ('00000000-0000-0000-0000-0000000009e1', 'projetos@teste.local', '{}'),
-  ('00000000-0000-0000-0000-0000000009d1', 'direcao@teste.local', '{}');
+  ('00000000-0000-0000-0000-0000000009d1', 'direcao@teste.local', '{}'),
+  ('00000000-0000-0000-0000-0000000009f1', 'contratos@teste.local', '{}');
 insert into public.usuario_papeis (usuario_id, papel) values
   ('00000000-0000-0000-0000-0000000009c1', 'coordenador_obra'),
   ('00000000-0000-0000-0000-0000000009c2', 'coordenador_obra'),
-  ('00000000-0000-0000-0000-0000000009e1', 'contratos'),
-  ('00000000-0000-0000-0000-0000000009d1', 'direcao');
+  ('00000000-0000-0000-0000-0000000009e1', 'projetos'),
+  ('00000000-0000-0000-0000-0000000009d1', 'direcao'),
+  ('00000000-0000-0000-0000-0000000009f1', 'contratos');
 insert into public.obras (id, codigo, nome, cidade, uf) values
   ('00000000-0000-0000-0000-0000000009aa', 'OBR-9A', 'Obra 9A', 'Chapecó', 'SC'),
   ('00000000-0000-0000-0000-0000000009ab', 'OBR-9B', 'Obra 9B', 'Chapecó', 'SC');
@@ -38,7 +41,7 @@ select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-000000
 select throws_ok($$ select public.abrir_contratacao_projeto('00000000-0000-0000-0000-0000000009aa', 'Complementares', 'Fornecedor X', null, 'orcamento_unico', 1000, 'marco',
   (select e from etapas_modelo), '[{"projeto":15,"nome":"Elétrica","preco_m2":2.7,"tem_pl":true}]') $$, '42501', null, 'Coordenador não abre contratação de projeto');
 
--- O setor de Projetos (perfil Contratos) abre
+-- O setor de Projetos (perfil Projetos) abre
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000009e1", "role": "authenticated", "aal": "aal1"}', true);
 select throws_ok($$ select public.abrir_contratacao_projeto('00000000-0000-0000-0000-0000000009aa', 'Complementares', 'Fornecedor X', null, 'orcamento_unico', 1000, 'marco',
   '[{"etapa":"EP","percentual":10},{"etapa":"EX","percentual":80}]', '[{"projeto":15,"nome":"Elétrica","preco_m2":2.7,"tem_pl":true}]') $$,
@@ -52,19 +55,21 @@ insert into ids select 'p', public.abrir_contratacao_projeto('00000000-0000-0000
 
 select is((select fluxo_versao from public.contratacoes where id = (select id from ids where nome = 'p')), 4, 'Contratação de projeto entra no fluxo 4');
 select is((select string_agg(etapa || ':' || situacao, ' ' order by etapa) from public.contratacao_etapas where contratacao_id = (select id from ids where nome = 'p')),
-  '1:concluida 5:em_andamento 7:pendente 9:pendente 12:pendente', 'A abertura conclui a etapa 1 e a aprovação da direção começa');
+  '1:concluida 5:pulada 7:em_andamento 9:pendente 12:pendente', 'A abertura conclui a etapa 1, pula a aprovação da direção e o contrato no Sienge começa');
 select is((select valor_negociado from public.contratacoes where id = (select id from ids where nome = 'p')), 4500.00::numeric, 'Valor = área × R$/m² de cada disciplina');
 select is((select string_agg(valor::text, ' ' order by k) from parc where k like 'Elétrica%'), '405.00 270.00 945.00 202.50 202.50 675.00', 'Elétrica: parcelas pelos % do modelo');
 select is((select count(*)::int from parc where k like 'Telecom%'), 4, 'Telecom sem projeto legal: sem as parcelas do PL');
 select is((select percentual || ' ' || valor from parc where k = 'Telecom PR'), '40.000 720.00', 'Sem PL: os 15% do PL vão para o PR');
 
--- Só a direção aprova
-select throws_ok(format($$ select public.concluir_etapa(%L, 5::smallint) $$, (select id from ids where nome = 'p')), '42501', null, 'Projetos não aprova pela direção');
+-- Até a Clicksign a direção não aprova; o perfil Contratos (Pamela) não entra na trilha de Projetos
+select is((select situacao::text from public.contratacao_etapas where contratacao_id = (select id from ids where nome = 'p') and etapa = 5), 'pulada', 'A aprovação da direção fica pulada até a Clicksign');
+select lives_ok(format($$ select public.marcar_item(%L, 7::smallint, 1::smallint, true) $$, (select id from ids where nome = 'p')), 'Projetos marca o item do contrato no Sienge');
+select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000009f1", "role": "authenticated", "aal": "aal1"}', true);
+select throws_ok($$ select public.abrir_contratacao_projeto('00000000-0000-0000-0000-0000000009aa', 'Complementares', 'Fornecedor X', null, 'orcamento_unico', 1000, 'marco',
+  (select e from etapas_modelo), '[{"projeto":15,"nome":"Elétrica","preco_m2":2.7,"tem_pl":true}]') $$, '42501', null, 'Perfil Contratos não abre contratação de projeto');
+select throws_ok(format($$ select public.marcar_parcela_projeto(%L, 'paga') $$, (select id from parc where k = 'Elétrica EP')), '42501', null, 'Perfil Contratos não marca pagamento');
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000009d1", "role": "authenticated", "aal": "aal1"}', true);
 select throws_ok(format($$ select public.marcar_parcela_projeto(%L, 'paga') $$, (select id from parc where k = 'Elétrica EP')), '42501', null, 'A direção não marca pagamento');
-select lives_ok(format($$ select public.marcar_item(%L, 5::smallint, 1::smallint, true) $$, (select id from ids where nome = 'p')), 'A direção marca o item da aprovação');
-select lives_ok(format($$ select public.concluir_etapa(%L, 5::smallint) $$, (select id from ids where nome = 'p')), 'A direção aprova');
-select is((select situacao::text from public.contratacao_etapas where contratacao_id = (select id from ids where nome = 'p') and etapa = 7), 'em_andamento', 'Depois da aprovação, o contrato no Sienge começa');
 
 -- Parcelas: entregue e paga
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000009e1", "role": "authenticated", "aal": "aal1"}', true);

@@ -42,8 +42,8 @@ export default async function LayoutInterno({ children }: LayoutProps<"/">) {
         { href: "/contratacoes/negociacoes", rotulo: "Negociações da obra", icone: <IconeContratos /> },
       ],
     },
-    // Setor de Projetos (perfil Contratos) e a direção: contratos de projeto, parcelas, aditivos e a lista de cada obra.
-    ...(temAlgumPapel(usuario.papeis, ["contratos", "direcao", "admin"])
+    // Setor de Projetos (perfil Projetos) e a direção: contratos de projeto, parcelas, aditivos e a lista de cada obra.
+    ...(temAlgumPapel(usuario.papeis, ["projetos", "direcao", "admin"])
       ? [{
           titulo: "Projetos",
           itens: [

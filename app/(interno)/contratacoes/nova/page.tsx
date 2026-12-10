@@ -17,12 +17,12 @@ import { CamposContratacaoProjeto } from "@/components/app/campos-contratacao-pr
 export const metadata: Metadata = { title: "Nova contratação" };
 
 export default async function PaginaNovaContratacao({ searchParams }: { searchParams: Promise<{ negociacao?: string; trilha?: string; obra?: string }> }) {
-  const usuario = await exigirPapel("coordenador_obra", "contratos");
+  const usuario = await exigirPapel("coordenador_obra", "projetos");
   const { trilha, obra: obraParam } = await searchParams;
-  // O setor de Projetos (perfil Contratos) segue a trilha de Projetos; o coordenador, a da obra.
+  // O setor de Projetos (perfil Projetos) segue a trilha de Projetos; o coordenador, a da obra.
   // Quem tem os dois perfis escolhe pelo link.
   const ehCoordenador = usuario.papeis.includes("coordenador_obra");
-  const ehProjetos = usuario.papeis.includes("contratos");
+  const ehProjetos = usuario.papeis.includes("projetos");
   if (ehProjetos && (!ehCoordenador || trilha === "projeto")) {
     const [obras, projetos] = await Promise.all([obrasAtivas(), listarProjetosPadrao()]);
     return (
@@ -30,7 +30,7 @@ export default async function PaginaNovaContratacao({ searchParams }: { searchPa
         <div>
           <Link href="/projetos" className="text-[14px] text-primary">← Projetos</Link>
           <h1 className="titulo mt-2">Nova contratação de projeto</h1>
-          <p className="mt-1.5 max-w-[66ch] text-[15px] text-muted-foreground">Trilha do setor de Projetos: abertura, aprovação da direção, contrato no Sienge, assinaturas e contrato ativo. As parcelas seguem as etapas de pagamento.</p>
+          <p className="mt-1.5 max-w-[66ch] text-[15px] text-muted-foreground">Trilha do setor de Projetos: abertura, contrato no Sienge, assinaturas e contrato ativo (a aprovação da direção entra com a Clicksign). As parcelas seguem as etapas de pagamento.</p>
           {ehCoordenador && <p className="mt-2 text-[14px]"><Link href="/contratacoes/nova" className="text-primary">Abrir contratação da obra</Link></p>}
         </div>
         <section className="painel max-w-[760px]">
