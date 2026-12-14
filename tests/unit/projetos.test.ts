@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  ETAPAS_MODELO, dividir, etapasDaDisciplina, lerNumero, previaAbertura, previaArea, previaReajuste, reajusteVencido, redistribuir, somaPercentuais, totaisDoContrato,
+  ETAPAS_MODELO, dividir, ehDoPL, etapasDaDisciplina, percentuaisIguais, lerNumero, previaAbertura, previaArea, previaReajuste, reajusteVencido, redistribuir, somaPercentuais, totaisDoContrato,
   type DisciplinaCalculo, type ParcelaCalculo,
 } from "@/lib/projetos";
 
@@ -87,5 +87,28 @@ describe("Trilha de Projetos: valores", () => {
     expect(lerNumero("7,5")).toBe(7.5);
     expect(lerNumero("")).toBeNaN();
     expect(lerNumero("abc")).toBeNaN();
+  });
+});
+
+describe("Parcelas editáveis", () => {
+  test("dividir igual: 8 parcelas de 12,5% e sobra na última", () => {
+    expect(percentuaisIguais(8)).toEqual(Array(8).fill(12.5));
+    const tres = percentuaisIguais(3);
+    expect(tres).toEqual([33.333, 33.333, 33.334]);
+    expect(somaPercentuais(tres.map((percentual) => ({ percentual })))).toBe(100);
+  });
+
+  test("a marca PL vale sobre o nome", () => {
+    expect(ehDoPL({ etapa: "Protocolo na Prefeitura", percentual: 10, pl: true })).toBe(true);
+    expect(ehDoPL({ etapa: "PL protocolo", percentual: 10, pl: false })).toBe(false);
+    expect(ehDoPL({ etapa: "PL protocolo", percentual: 10 })).toBe(true);
+  });
+
+  test("sem projeto legal: parcelas marcadas PL vão para a última quando não há PR (igual ao banco)", () => {
+    const arq = ["Aceite", "30 dias", "Entrega EP", "Aprovação EP", "Protocolo", "AP tipo", "AP embasamento", "Aprovação"].map((etapa, i) => ({ etapa, percentual: 12.5, pl: i === 4 || i === 7 }));
+    const sem = etapasDaDisciplina(arq, false);
+    expect(sem).toHaveLength(6);
+    expect(sem[5]).toEqual({ etapa: "AP embasamento", percentual: 37.5, pl: false });
+    expect(etapasDaDisciplina(arq, true)).toHaveLength(8);
   });
 });

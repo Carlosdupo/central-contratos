@@ -35,7 +35,11 @@ const esquemaAbertura = z.object({
   modo: z.enum(["m2", "fechado"], { message: "Escolha: preço por m² ou valor fechado." }),
   area: z.number().positive("Informe a área em m².").max(10_000_000).nullable(),
   aceite: z.enum(["marco", "parcela"], { message: "Informe como é o aceite da proposta." }),
-  etapas: z.array(z.object({ etapa: z.string().trim().min(1).max(40), percentual: z.number().min(0).max(100) })).min(1).max(12),
+  etapas: z
+    .array(z.object({ etapa: z.string().trim().min(1, "Dê um nome a cada parcela.").max(40, "O nome da parcela cabe em até 40 letras."), percentual: z.number().min(0).max(100), pl: z.boolean() }))
+    .min(1, "Informe as parcelas de pagamento.")
+    .max(12, "No máximo 12 parcelas.")
+    .refine((es) => new Set(es.map((e) => e.etapa.trim().toLowerCase())).size === es.length, "Duas parcelas com o mesmo nome: mude um deles."),
   disciplinas: z
     .array(z.object({ projeto: z.number().int(), nome: z.string().min(2).max(80), preco_m2: z.number().positive().nullable(), valor: z.number().positive().nullable(), tem_pl: z.boolean() }))
     .min(1, "Escolha pelo menos uma disciplina.")
@@ -51,8 +55,9 @@ export async function abrirContratacaoProjeto(_: EstadoFormulario, dados: FormDa
   const modo = dados.get("modo");
   const nomes = dados.getAll("etapa_nome").map(String);
   const pcts = dados.getAll("etapa_pct").map((v) => lerNumero(v));
+  const pls = dados.getAll("etapa_pl").map(String);
   if (pcts.some((p) => Number.isNaN(p))) return { erro: "Informe o % de cada etapa de pagamento (0 para não usar)." };
-  const etapas = nomes.map((etapa, i) => ({ etapa, percentual: pcts[i] })).filter((e) => e.percentual > 0);
+  const etapas = nomes.map((etapa, i) => ({ etapa, percentual: pcts[i], pl: pls[i] === "1" })).filter((e) => e.percentual > 0);
   const numeros = dados.getAll("disciplina").map(Number).filter(Number.isInteger);
   const disciplinas = numeros.map((n) => {
     const preco = lerValor(dados.get(`preco_${n}`));

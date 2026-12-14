@@ -1,15 +1,20 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { CampoCnpj, CampoReais } from "@/components/app/campos-mascara";
 import { CampoEmLinha, CampoSelecao, CampoTexto, GrupoOpcoes, Marcador } from "@/components/app/formulario";
-import { ETAPAS_MODELO, lerNumero, nomeDaEtapa, previaAbertura, somaPercentuais } from "@/lib/projetos";
+import { ETAPAS_MODELO, ehDoPL, lerNumero, nomeDaEtapa, percentuaisIguais, previaAbertura, somaPercentuais } from "@/lib/projetos";
 import { lerValor } from "@/lib/valor-reais";
 import { formatarReais } from "@/modules/contratacoes/rotulos";
 
 export type ProjetoDaLista = { numero: number; nome: string; fases: string; temPL: boolean };
 
 const ACEITE = { etapa: "Aceite", percentual: 5 };
+const MAX_PARCELAS = 12;
+
+type Linha = { id: string; etapa: string; pct: number; pl: boolean };
+const doModelo = (): Linha[] => ETAPAS_MODELO.map((e, i) => ({ id: `m${i}`, etapa: e.etapa, pct: e.percentual, pl: ehDoPL(e) }));
+const comVirgula = (n: number) => (Number.isFinite(n) ? String(n).replace(".", ",") : "");
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
 
 // Campos da contratação de projeto (trilha do setor de Projetos). A prévia usa a mesma regra do banco (lib/projetos.ts);
@@ -19,13 +24,36 @@ export function CamposContratacaoProjeto({ obras, projetos, obraInicial }: { obr
   const [aceite, setAceite] = useState<string | null>("marco");
   const [escolhidos, setEscolhidos] = useState<number[]>([]);
   const [semPL, setSemPL] = useState<Record<number, boolean>>({});
-  // Área e preços vêm já formatados pelos campos com máscara (aoMudar); os % das etapas, do evento de digitação.
+  // Área e preços vêm já formatados pelos campos com máscara (aoMudar); nome e % das parcelas, do evento de digitação.
   const [area, setArea] = useState(NaN);
   const [precos, setPrecos] = useState<Record<number, number>>({});
-  const [pcts, setPcts] = useState<Record<string, number>>(Object.fromEntries([ACEITE, ...ETAPAS_MODELO].map((e) => [e.etapa, e.percentual])));
+  // Parcelas editáveis: começam pelo modelo do setor; o aceite (quando é parcela paga) fica fixo no topo.
+  const [linhas, setLinhas] = useState<Linha[]>(doModelo);
+  const [pctAceite, setPctAceite] = useState(ACEITE.percentual);
+  // Os campos são soltos (defaultValue): "dividir igual" e "voltar ao modelo" trocam a versão para recriá-los.
+  const [versao, setVersao] = useState(0);
+  const proximoId = useRef(0);
 
-  const etapas = aceite === "parcela" ? [ACEITE, ...ETAPAS_MODELO] : ETAPAS_MODELO;
-  const atuais = etapas.map((e) => ({ etapa: e.etapa, percentual: pcts[e.etapa] ?? e.percentual }));
+  const comAceite = aceite === "parcela";
+  const atuais = [
+    ...(comAceite ? [{ etapa: ACEITE.etapa, percentual: pctAceite, pl: false }] : []),
+    ...linhas.map((l) => ({ etapa: l.etapa.trim(), percentual: l.pct, pl: l.pl })),
+  ];
+  const cabeMais = atuais.length < MAX_PARCELAS;
+  const nomesRepetidos = new Set(atuais.map((e) => e.etapa.toLowerCase())).size !== atuais.length;
+  const mudarLinha = (id: string, mudanca: Partial<Linha>) => setLinhas((atual) => atual.map((l) => (l.id === id ? { ...l, ...mudanca } : l)));
+  const novaParcela = () => setLinhas((atual) => [...atual, { id: `n${proximoId.current++}`, etapa: "", pct: 0, pl: false }]);
+  const dividirIgual = () => {
+    const iguais = percentuaisIguais(linhas.length + (comAceite ? 1 : 0));
+    if (comAceite) setPctAceite(iguais.shift() ?? 0);
+    setLinhas((atual) => atual.map((l, i) => ({ ...l, pct: iguais[i] })));
+    setVersao((v) => v + 1);
+  };
+  const voltarAoModelo = () => {
+    setLinhas(doModelo());
+    setPctAceite(ACEITE.percentual);
+    setVersao((v) => v + 1);
+  };
   const soma = somaPercentuais(atuais.filter((e) => Number.isFinite(e.percentual)));
   const temPL = (p: ProjetoDaLista) => (semPL[p.numero] === undefined ? p.temPL : !semPL[p.numero]);
   const lista = projetos.filter((p) => escolhidos.includes(p.numero));
@@ -36,11 +64,16 @@ export function CamposContratacaoProjeto({ obras, projetos, obraInicial }: { obr
   );
   const total = previa.reduce((a, d) => a + d.valor, 0);
 
-  // Os campos de % são soltos: cada um diz a etapa no data-etapa da linha.
+  // Os campos das parcelas são soltos: cada linha diz o id no data-linha.
   const lerPct = (e: FormEvent<HTMLDivElement>) => {
     const alvo = e.target as HTMLInputElement;
-    const etapa = alvo.closest<HTMLElement>("[data-etapa]")?.dataset.etapa;
-    if (alvo.name === "etapa_pct" && etapa) setPcts((atual) => ({ ...atual, [etapa]: lerNumero(alvo.value) }));
+    const id = alvo.closest<HTMLElement>("[data-linha]")?.dataset.linha;
+    if (!id) return;
+    if (alvo.name === "etapa_pct") {
+      if (id === "aceite") setPctAceite(lerNumero(alvo.value));
+      else mudarLinha(id, { pct: lerNumero(alvo.value) });
+    }
+    if (alvo.name === "etapa_nome" && id !== "aceite") mudarLinha(id, { etapa: alvo.value });
   };
   const mudarPreco = (n: number) => (v: string) => setPrecos((atual) => ({ ...atual, [n]: lerValor(v) }));
 
@@ -89,21 +122,64 @@ export function CamposContratacaoProjeto({ obras, projetos, obraInicial }: { obr
       />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-[13px] font-semibold">Etapas de pagamento (% do valor de cada disciplina)</legend>
+        <legend className="mb-1.5 text-[13px] font-semibold">Parcelas de pagamento (% do valor de cada disciplina)</legend>
+        <p className="text-xs text-muted-foreground">Começa pelo modelo do setor. Mude o nome, inclua ou remova parcelas como estão na proposta (até {MAX_PARCELAS}). Marque “PL” nas parcelas do projeto legal.</p>
         <div className="lista-agrupada">
-          {etapas.map((e) => (
-            <div key={e.etapa} data-etapa={e.etapa} className="flex items-center justify-between gap-3 px-3.5 py-2">
-              <input type="hidden" name="etapa_nome" value={e.etapa} />
-              <span className="text-[14px]">{nomeDaEtapa(e.etapa)} <span className="text-xs text-muted-foreground">({e.etapa})</span></span>
+          {comAceite && (
+            <div data-linha="aceite" className="flex items-center justify-between gap-3 px-3.5 py-2">
+              <input type="hidden" name="etapa_nome" value={ACEITE.etapa} />
+              <input type="hidden" name="etapa_pl" value="0" />
+              <span className="text-[14px]">{nomeDaEtapa(ACEITE.etapa)}</span>
               <span className="flex items-center gap-1.5">
-                <CampoEmLinha nome="etapa_pct" rotulo={`% de ${nomeDaEtapa(e.etapa)}`} padrao={String(pcts[e.etapa] ?? e.percentual).replace(".", ",")} className="w-[88px] text-right" />
+                <CampoEmLinha key={`aceite-${versao}`} nome="etapa_pct" rotulo={`% de ${nomeDaEtapa(ACEITE.etapa)}`} padrao={comVirgula(pctAceite)} className="w-[88px] text-right" />
                 <span aria-hidden="true" className="text-muted-foreground">%</span>
               </span>
             </div>
-          ))}
+          )}
+          {linhas.map((l, i) => {
+            const n = i + 1 + (comAceite ? 1 : 0);
+            const nome = l.etapa.trim() ? nomeDaEtapa(l.etapa.trim()) : `parcela ${n}`;
+            return (
+              <div key={`${l.id}-${versao}`} data-linha={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2">
+                <input type="hidden" name="etapa_pl" value={l.pl ? "1" : "0"} />
+                <span className="w-6 text-right text-xs tabular-nums text-muted-foreground" aria-hidden="true">{n}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <CampoEmLinha nome="etapa_nome" rotulo={`Nome da parcela ${n}`} padrao={l.etapa} placeholder="Ex.: Entrega do estudo preliminar" className="min-w-[180px]" />
+                  {l.etapa.trim() && nomeDaEtapa(l.etapa.trim()) !== l.etapa.trim() && <span className="mt-0.5 text-xs text-muted-foreground">{nomeDaEtapa(l.etapa.trim())}</span>}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <CampoEmLinha nome="etapa_pct" rotulo={`% de ${nome}`} padrao={comVirgula(l.pct)} className="w-[88px] text-right" />
+                  <span aria-hidden="true" className="text-muted-foreground">%</span>
+                </span>
+                <Marcador
+                  rotulo={<>PL<span className="sr-only"> (parcela {n} é do projeto legal)</span></>}
+                  marcadoAgora={l.pl}
+                  aoMudar={(v) => mudarLinha(l.id, { pl: v })}
+                  className="flex cursor-pointer items-center gap-1.5 text-[13px]"
+                />
+                <button
+                  type="button"
+                  className="botao botao-pequeno min-h-9 border-transparent bg-transparent text-muted-foreground hover:text-foreground"
+                  aria-label={`Remover parcela ${n}`}
+                  disabled={linhas.length === 1}
+                  onClick={() => setLinhas((atual) => atual.filter((x) => x.id !== l.id))}
+                >
+                  Remover
+                </button>
+              </div>
+            );
+          })}
         </div>
-        <p role="status" className={`text-[13px] ${soma === 100 ? "text-muted-foreground" : "font-medium text-bad"}`}>
-          Soma: {String(soma).replace(".", ",")}%{soma === 100 ? "" : " (precisa ser 100%)"}. Disciplina sem projeto legal: os % do PL passam para o pré-executivo.
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="botao botao-pequeno min-h-9" onClick={novaParcela} disabled={!cabeMais}>
+            <span aria-hidden="true">+</span> Nova parcela
+          </button>
+          <button type="button" className="botao botao-pequeno min-h-9" onClick={dividirIgual}>Dividir igual</button>
+          <button type="button" className="botao botao-pequeno min-h-9" onClick={voltarAoModelo}>Voltar ao modelo</button>
+        </div>
+        <p role="status" className={`text-[13px] ${soma === 100 && !nomesRepetidos ? "text-muted-foreground" : "font-medium text-bad"}`}>
+          Soma: {String(soma).replace(".", ",")}%{soma === 100 ? "" : " (precisa ser 100%)"}
+          {nomesRepetidos ? ". Há parcelas com o mesmo nome" : ""}. Disciplina sem projeto legal: as parcelas marcadas PL passam para o pré-executivo (ou para a última parcela).
         </p>
       </fieldset>
 

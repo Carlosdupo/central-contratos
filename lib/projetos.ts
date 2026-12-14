@@ -4,7 +4,17 @@
 //   Disciplina sem projeto legal: os % do PL passam para o PR.
 //   Mudança de área: entregue ou paga fica pelo valor antigo; o resto se divide pelos %; a diferença vira aditivo.
 
-export type EtapaPagamento = { etapa: string; percentual: number };
+/** Parcela de pagamento. `pl`: é do projeto legal; sem a marca, vale o nome começando com "PL". */
+export type EtapaPagamento = { etapa: string; percentual: number; pl?: boolean };
+
+export const ehDoPL = (e: EtapaPagamento) => e.pl ?? e.etapa.trim().toUpperCase().startsWith("PL");
+
+/** Divide 100% em n partes iguais (3 casas); a última fica com a sobra. Ex.: 8 parcelas de 12,5%. */
+export function percentuaisIguais(n: number): number[] {
+  if (n <= 0) return [];
+  const parte = Math.floor(100_000 / n) / 1000;
+  return Array.from({ length: n }, (_, i) => (i === n - 1 ? Math.round((100 - parte * (n - 1)) * 1000) / 1000 : parte));
+}
 
 /** Modelo da tabela de pagamentos dos complementares (setor de Projetos, 08/12/2026). */
 export const ETAPAS_MODELO: EtapaPagamento[] = [
@@ -65,7 +75,7 @@ export const somaPercentuais = (etapas: Pick<EtapaPagamento, "percentual">[]) =>
 /** Etapas de uma disciplina: sem projeto legal, os % do PL vão para o PR (ou para a última etapa). */
 export function etapasDaDisciplina(etapas: EtapaPagamento[], temPL: boolean): EtapaPagamento[] {
   if (temPL) return etapas;
-  const ehPL = (e: EtapaPagamento) => e.etapa.toUpperCase().startsWith("PL");
+  const ehPL = ehDoPL;
   const pl = etapas.filter(ehPL).reduce((a, e) => a + e.percentual, 0);
   const resto = etapas.filter((e) => !ehPL(e)).map((e) => ({ ...e }));
   if (pl > 0 && resto.length > 0) {
