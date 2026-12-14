@@ -74,6 +74,39 @@ describe("Trilha de Projetos: abertura", () => {
   }, LENTO);
 });
 
+describe("Trilha de Projetos: parcelas editáveis", () => {
+  test("nova parcela, nome livre, remover e dividir igual", async () => {
+    const usuario = userEvent.setup();
+    render(<form><CamposContratacaoProjeto obras={obras} projetos={projetos} /></form>);
+    expect(screen.getAllByRole("textbox", { name: /^Nome da parcela/ })).toHaveLength(6);
+    await usuario.click(screen.getByRole("button", { name: /Nova parcela/ }));
+    await usuario.click(screen.getByRole("button", { name: /Nova parcela/ }));
+    const nova = screen.getByRole("textbox", { name: "Nome da parcela 8" });
+    await usuario.type(nova, "Aprovação na Prefeitura");
+    expect(screen.getByRole("textbox", { name: "% de Aprovação na Prefeitura" })).toBeTruthy();
+    await usuario.click(screen.getByRole("checkbox", { name: /parcela 8 é do projeto legal/ }));
+    await usuario.click(screen.getByRole("button", { name: "Remover parcela 7" }));
+    expect(screen.getAllByRole("textbox", { name: /^Nome da parcela/ })).toHaveLength(7);
+    await usuario.click(screen.getByRole("button", { name: "Dividir igual" }));
+    expect(screen.getByRole("status").textContent).toContain("Soma: 100%");
+    const pcts = screen.getAllByRole("textbox", { name: /^% de/ }).map((e) => (e as HTMLInputElement).value);
+    expect(pcts).toEqual(["14,285", "14,285", "14,285", "14,285", "14,285", "14,285", "14,29"]);
+    const form = document.querySelector("form")!;
+    const dados = new FormData(form);
+    expect(dados.getAll("etapa_nome").at(-1)).toBe("Aprovação na Prefeitura");
+    expect(dados.getAll("etapa_pl")).toEqual(["0", "0", "1", "1", "0", "0", "1"]);
+  }, LENTO);
+
+  test("nomes repetidos são avisados", async () => {
+    const usuario = userEvent.setup();
+    render(<form><CamposContratacaoProjeto obras={obras} projetos={projetos} /></form>);
+    const nome = screen.getByRole("textbox", { name: "Nome da parcela 2" });
+    await usuario.clear(nome);
+    await usuario.type(nome, "ep");
+    expect(screen.getByRole("status").textContent).toContain("mesmo nome");
+  }, LENTO);
+});
+
 describe("Trilha de Projetos: mudanças no contrato", () => {
   test("mudar a área mostra a prévia por disciplina e o aditivo antes de gravar", async () => {
     const usuario = userEvent.setup();
