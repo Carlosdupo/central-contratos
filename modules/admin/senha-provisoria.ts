@@ -8,6 +8,7 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { gerarSenhaProvisoria } from "@/lib/senha-provisoria";
 import { lerPerfisDoFormulario } from "@/modules/admin/perfis-formulario";
+import type { Papel } from "@/modules/acesso/papeis";
 import { mensagemDeErro, type EstadoFormulario } from "@/lib/formulario";
 
 // Acesso por senha provisória, sem e-mail. Só administrador com verificação em duas etapas (exigirPapel confere).
@@ -44,7 +45,8 @@ export async function criarUsuarioComSenhaProvisoria(_: EstadoSenha, dados: Form
     app_metadata: { trocar_senha: true },
   });
   if (error || !data.user) {
-    return { erro: /already|registered|exists/i.test(error?.message ?? "") ? "Este e-mail já tem cadastro." : "Não foi possível criar o acesso. Tente de novo em alguns minutos." };
+    if (!/already|registered|exists/i.test(error?.message ?? "")) return { erro: "Não foi possível criar o acesso. Tente de novo em alguns minutos." };
+    return sobreporConvitePendente(lido.data.email, papeis, obrasAuxiliar);
   }
   const id = data.user.id;
 
@@ -67,6 +69,43 @@ export async function criarUsuarioComSenhaProvisoria(_: EstadoSenha, dados: Form
   return { ok: `Acesso criado para ${lido.data.email}.`, senha, email: lido.data.email };
 }
 
+// O e-mail já tem cadastro. Se a pessoa nunca entrou (convite por e-mail que não chegou: o filtro da Santa Maria barra),
+// o acesso mais novo vale: nova senha provisória, e-mail confirmado e os perfis deste formulário no lugar dos do convite.
+// Quem já entrou alguma vez não é mexido por aqui.
+async function sobreporConvitePendente(email: string, papeis: Papel[], obrasAuxiliar: string[]): Promise<EstadoSenha> {
+  const supabase = await criarClienteServidor();
+  const { data: alvo } = await supabase.from("usuarios").select("id, tipo").eq("email", email).maybeSingle();
+  if (!alvo || alvo.tipo !== "interno") return { erro: "Este e-mail já tem cadastro." };
+  const adminAuth = criarClienteAdmin().auth.admin;
+  const { data: atual } = await adminAuth.getUserById(alvo.id);
+  if (!atual?.user) return { erro: "Este e-mail já tem cadastro." };
+  if (atual.user.last_sign_in_at) {
+    return { erro: "Este e-mail já tem cadastro e a pessoa já entrou no sistema. Para uma senha nova, abra o usuário e use \"Gerar senha provisória\"." };
+  }
+  const id = alvo.id;
+
+  const { error: erroAuditoria } = await supabase.rpc("registrar_senha_provisoria", { p_usuario: id, p_conta_nova: false });
+  if (erroAuditoria) return { erro: "Não foi possível registrar na auditoria. Nada foi alterado." };
+
+  const { error: erroTiraPapeis } = await supabase.from("usuario_papeis").delete().eq("usuario_id", id);
+  if (erroTiraPapeis) return { erro: `Os perfis não foram trocados: ${mensagemDeErro(erroTiraPapeis, "tente de novo")}.` };
+  const { error: erroPapeis } = await supabase.from("usuario_papeis").insert(papeis.map((papel) => ({ usuario_id: id, papel })));
+  if (erroPapeis) return { erro: `Os perfis não foram salvos: ${mensagemDeErro(erroPapeis, "tente de novo")}. Confira os perfis na página do usuário.` };
+  const { error: erroTiraObras } = await supabase.from("usuario_obras").delete().eq("usuario_id", id).eq("nivel", "auxiliar");
+  if (erroTiraObras) return { erro: `As obras do Auxiliar Obra não foram trocadas: ${mensagemDeErro(erroTiraObras, "tente de novo")}.` };
+  if (obrasAuxiliar.length) {
+    const { error: erroObras } = await supabase.from("usuario_obras").insert(obrasAuxiliar.map((obra_id) => ({ usuario_id: id, obra_id, nivel: "auxiliar" })));
+    if (erroObras) return { erro: `As obras do Auxiliar Obra não foram salvas: ${mensagemDeErro(erroObras, "tente de novo")}.` };
+  }
+
+  const senha = gerarSenhaProvisoria();
+  const { error } = await adminAuth.updateUserById(id, { password: senha, email_confirm: true, app_metadata: { ...atual.user.app_metadata, trocar_senha: true } });
+  if (error) return { erro: "Os perfis foram salvos, mas a senha não foi gerada. Abra o usuário e use \"Gerar senha provisória\"." };
+
+  revalidatePath("/admin/usuarios");
+  return { ok: `Este e-mail tinha um convite pendente. O acesso por senha provisória substituiu o convite: ${email}.`, senha, email };
+}
+
 export async function gerarNovaSenhaProvisoria(usuarioId: string): Promise<EstadoSenha> {
   const admin = await exigirPapel("admin");
   if (!z.uuid().safeParse(usuarioId).success) return { erro: "Usuário inválido." };
@@ -87,7 +126,7 @@ export async function gerarNovaSenhaProvisoria(usuarioId: string): Promise<Estad
   if (!atual?.user) return { erro: "Usuário não encontrado." };
   const senha = gerarSenhaProvisoria();
   // app_metadata vai inteiro (com a flag), porque a API pode substituir em vez de mesclar.
-  const { error } = await adminAuth.updateUserById(usuarioId, { password: senha, app_metadata: { ...atual.user.app_metadata, trocar_senha: true } });
+  const { error } = await adminAuth.updateUserById(usuarioId, { password: senha, email_confirm: true, app_metadata: { ...atual.user.app_metadata, trocar_senha: true } });
   if (error) return { erro: "Não foi possível gerar a senha. Tente de novo em alguns minutos." };
 
   revalidatePath(`/admin/usuarios/${usuarioId}`);
