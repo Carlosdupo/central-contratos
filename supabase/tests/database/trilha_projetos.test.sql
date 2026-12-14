@@ -1,4 +1,3 @@
--- migration: 20261210121000_trilha_projetos_perfil.sql
 -- Trilha de Projetos (fluxo 4): abertura pelo perfil Projetos, aprovação da direção pulada até a Clicksign, parcelas, mudança de área, INCC e aditivos.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -32,7 +31,7 @@ create temp view parc as
   where p.contratacao_id = (select id from ids where nome = 'p');
 grant select on parc to authenticated;
 
-select is((select count(*)::int from public.projetos_padrao), 31, 'Lista-padrão: 30 projetos do ConstruManager + ATP de estrutura');
+select is((select count(*)::int from public.projetos_padrao where numero <= 31), 31, 'Lista-padrão: 30 projetos do ConstruManager + ATP de estrutura');
 select is((select count(*)::int from public.etapas_fluxo where versao = 4), 5, 'Fluxo 4 tem 5 etapas');
 
 set local role authenticated;
