@@ -49,6 +49,7 @@ export default async function LayoutInterno({ children }: LayoutProps<"/">) {
           itens: [
             { href: "/projetos", rotulo: "Painel de projetos", icone: <IconePainel /> },
             { href: "/projetos/lista", rotulo: "Lista de projetos da obra", icone: <IconePanorama /> },
+            { href: "/projetos/tipos", rotulo: "Tipos de projeto", icone: <IconePanorama /> },
           ],
         }]
       : []),

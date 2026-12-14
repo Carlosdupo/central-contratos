@@ -39,7 +39,10 @@ export default async function PaginaListaProjetos({ searchParams }: PageProps<"/
     <>
       <div>
         <Link href="/projetos" className="text-[14px] text-primary">← Projetos</Link>
-        <h1 className="titulo mt-2">Lista de projetos da obra</h1>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="titulo">Lista de projetos da obra</h1>
+          <Link href="/projetos/tipos" className="text-[14px] text-primary">Tipos de projeto</Link>
+        </div>
         <p className="mt-1.5 max-w-[66ch] text-[15px] text-muted-foreground">Os projetos-padrão de cada empreendimento (Lista Mestra do ConstruManager) e a situação de cada um. O contrato de projeto marca o item sozinho.</p>
       </div>
 
