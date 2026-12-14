@@ -7,12 +7,12 @@ import { reajusteVencido, totaisDoContrato, type DisciplinaCalculo, type TotaisP
 
 // Leituras da trilha de Projetos (fluxo 4). A RLS limita ao que a pessoa vê (como nas contratações).
 
-export type ProjetoPadrao = { numero: number; nome: string; fases: string; temPL: boolean };
+export type ProjetoPadrao = { numero: number; nome: string; fases: string; temPL: boolean; ativo: boolean };
 
 export const listarProjetosPadrao = cache(async (): Promise<ProjetoPadrao[]> => {
   const supabase = await criarClienteServidor();
-  const { data } = await supabase.from("projetos_padrao").select("numero, nome, fases, tem_pl").order("numero");
-  return (data ?? []).map((p) => ({ numero: p.numero, nome: p.nome, fases: p.fases, temPL: p.tem_pl }));
+  const { data } = await supabase.from("projetos_padrao").select("numero, nome, fases, tem_pl, ativo").order("numero");
+  return (data ?? []).map((p) => ({ numero: p.numero, nome: p.nome, fases: p.fases, temPL: p.tem_pl, ativo: p.ativo }));
 });
 
 export type ParcelaProjeto = {
@@ -144,7 +144,9 @@ export async function listaDaObra(obraId: string): Promise<ItemListaObra[]> {
   const { data: disciplinas } = ids.length
     ? await supabase.from("projeto_disciplinas").select("contratacao_id, projeto_numero").in("contratacao_id", ids)
     : { data: [] as { contratacao_id: string; projeto_numero: number | null }[] };
-  return padrao.map((p) => {
+  // Tipo desativado só aparece na obra que já tem contrato ou marcação dele.
+  const usados = new Set<number>([...(itens ?? []).map((i) => i.projeto_numero), ...(disciplinas ?? []).flatMap((d) => (d.projeto_numero == null ? [] : [d.projeto_numero]))]);
+  return padrao.filter((p) => p.ativo || usados.has(p.numero)).map((p) => {
     const contratos = (cs ?? [])
       .filter((c) => (disciplinas ?? []).some((d) => d.contratacao_id === c.id && d.projeto_numero === p.numero))
       .map((c) => ({ id: c.id, codigo: codigoExibicao(c), fornecedor: c.fornecedor_nome, situacao: c.situacao }));

@@ -1533,18 +1533,21 @@ export type Database = {
           nome: string
           fases: string
           tem_pl: boolean
+          ativo: boolean
         }
         Insert: {
           numero?: number
           nome?: string
           fases?: string
           tem_pl?: boolean
+          ativo?: boolean
         }
         Update: {
           numero?: number
           nome?: string
           fases?: string
           tem_pl?: boolean
+          ativo?: boolean
         }
         Relationships: []
       }
@@ -2599,6 +2602,16 @@ export type Database = {
           p_descricao: string | null
           p_disciplina?: string
           p_valor?: number
+        }
+        Returns: undefined
+      }
+      salvar_projeto_padrao: {
+        Args: {
+          p_numero: number
+          p_nome: string
+          p_fases: string
+          p_tem_pl: boolean
+          p_ativo?: boolean
         }
         Returns: undefined
       }

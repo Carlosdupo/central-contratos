@@ -218,3 +218,35 @@ export async function marcarProjetoObra(obra: string, numero: number, _: EstadoF
   recarregar();
   return { ok: "Salvo." };
 }
+
+const esquemaTipo = z.object({
+  numero: z.number({ message: "Informe o número." }).int("O número vai de 1 a 99.").min(1, "O número vai de 1 a 99.").max(99, "O número vai de 1 a 99."),
+  nome: z.string().trim().min(2, "Escreva o nome do projeto.").max(80, "O nome cabe em até 80 letras."),
+  fases: z.string().trim().max(80, "As fases cabem em até 80 letras."),
+  temPL: z.boolean(),
+  ativo: z.boolean(),
+});
+
+/** Inclui um tipo de projeto (numeroAtual nulo) ou altera um que já existe. Tipo desativado sai da abertura e das obras que não o usam. */
+export async function salvarProjetoPadrao(numeroAtual: number | null, _: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  await exigirPapel("projetos", "admin");
+  const lido = esquemaTipo.safeParse({
+    numero: numeroAtual ?? (String(dados.get("numero") ?? "").trim() === "" ? undefined : Number(dados.get("numero"))),
+    nome: String(dados.get("nome") ?? ""),
+    fases: String(dados.get("fases") ?? ""),
+    temPL: dados.get("tem_pl") === "on",
+    ativo: numeroAtual === null ? true : dados.get("ativo") === "on",
+  });
+  if (!lido.success) return { erro: lido.error.issues[0].message };
+  const t = lido.data;
+  const supabase = await criarClienteServidor();
+  if (numeroAtual === null) {
+    const { data: existe } = await supabase.from("projetos_padrao").select("numero").eq("numero", t.numero).maybeSingle();
+    if (existe) return { erro: `O número ${t.numero} já é usado por outro tipo de projeto.` };
+  }
+  const { error } = await supabase.rpc("salvar_projeto_padrao", { p_numero: t.numero, p_nome: t.nome, p_fases: t.fases, p_tem_pl: t.temPL, p_ativo: t.ativo });
+  if (error) return { erro: mensagemDeErro(error, "Não foi possível salvar o tipo de projeto.") };
+  revalidatePath("/projetos/tipos");
+  recarregar();
+  return { ok: numeroAtual === null ? "Tipo de projeto incluído." : "Tipo de projeto salvo." };
+}

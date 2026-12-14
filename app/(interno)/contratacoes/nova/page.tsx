@@ -24,7 +24,8 @@ export default async function PaginaNovaContratacao({ searchParams }: { searchPa
   const ehCoordenador = usuario.papeis.includes("coordenador_obra");
   const ehProjetos = usuario.papeis.includes("projetos");
   if (ehProjetos && (!ehCoordenador || trilha === "projeto")) {
-    const [obras, projetos] = await Promise.all([obrasAtivas(), listarProjetosPadrao()]);
+    const [obras, todos] = await Promise.all([obrasAtivas(), listarProjetosPadrao()]);
+    const projetos = todos.filter((p) => p.ativo);
     return (
       <>
         <div>

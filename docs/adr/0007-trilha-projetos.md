@@ -47,3 +47,8 @@ O setor de Projetos pediu, em 08/12/2026, para controlar os contratos de projeto
 
 - **Perfil próprio.** A trilha passa a ser do perfil novo **Projetos** (`papel = 'projetos'`; Eduarda), não mais do perfil Contratos (Pamela). Onde este documento diz "Contratos" como dono da trilha (itens 1, 7 e 8), leia "Projetos". O perfil Projetos vê as obras como Contratos e Direção (`app.pode_ver_obra`). Contratos volta a ver só a trilha da obra. Migrations `20261210120000_papel_projetos.sql` (valor do enum) e `20261210121000_trilha_projetos_perfil.sql`.
 - **Sem aprovação da direção até a Clicksign.** Na abertura, a etapa "Aprovação da direção" fica **pulada** e o contrato no Sienge começa na hora. Quando a Clicksign entrar, a assinatura da direção pelo envelope faz esse papel, e a etapa volta a ser exigida (nova migration).
+
+## Revisão de 14/12/2026
+
+- **Tipos de projeto pela tela.** A lista-padrão deixa de ser fixa: em Projetos → Tipos de projeto, o perfil Projetos e o administrador incluem tipos novos (número de 1 a 99, nome, fases, se tem PL), corrigem nome e fases e desativam. Tipo desativado sai da abertura e só aparece na lista da obra que já tem contrato ou marcação dele; nada é apagado. A gravação passa por `salvar_projeto_padrao` (security definer) e a tabela passa a ser auditada. Migration `20261214120000_tipos_de_projeto.sql`.
+- Entraram os tipos 32 a 37 pedidos pelo setor: ATP Fundações e Contenções (contrato separado), Análise dinâmica, Túnel de vento, Assessoria técnica / Projeto de garagem, Fachada ventilada e Paisagismo (sem projeto legal).
